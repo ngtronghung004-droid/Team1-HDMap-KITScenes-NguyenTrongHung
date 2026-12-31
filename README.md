@@ -24,13 +24,13 @@
 # 1. Cài đặt thư viện
 pip install -r requirements.txt
 
-# 2. Chạy KITScenes BMap Viewer (trỏ --root tới thư mục chứa các scene KITScenes gốc)
-python bmap_viewer/server.py --root path/to/kitscenes_raw --port 8095
+# 2. Chạy KITScenes BMap Viewer (tự động nạp scene trong thư mục kitscenes_raw/ của repo)
+python bmap_viewer/server.py
 ```
 
 Sau khi chạy, mở trình duyệt tại **`http://127.0.0.1:8095/`**.
 
-> **Lưu ý về dữ liệu gốc (`kitscenes_raw/`):** Do dữ liệu cảm biến thô (LiDAR, 7 camera, video chiếu bản đồ > 230 MB) vượt quá giới hạn dung lượng GitHub, repository chỉ lưu **source code viewer, script xử lý, bản đồ mẫu (`sample_data/map_sample.osm`) và kết quả minh họa**.
+> **Ghi chú dữ liệu (`kitscenes_raw/`):** Repository đã đóng gói sẵn đầy đủ scene `c34c778f-ad8c-0aa9-7e1a-c86a73f887c7` (~297 MB gồm 100% HD Map Lanelet2, 220 frame LiDAR và đủ 7 camera tối ưu ở chiều rộng 960px giữ nguyên tỷ lệ hiệu chuẩn `calib.json`) để người chấm/thành viên nhóm clone về là chạy xem trực tiếp được ngay.
 
 ---
 
