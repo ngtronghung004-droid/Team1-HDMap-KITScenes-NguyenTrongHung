@@ -1,0 +1,292 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>KITScenes — Autoware RViz2 Style Viewer</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #0a0c10; color: #e2e8f0; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
+  .menubar { height: 22px; background: #0f1218; border-bottom: 1px solid #1e2430; display: flex; align-items: center; gap: 14px; padding: 0 10px; font-size: 11px; color: #94a3b8; }
+  .topbar { height: 36px; background: #141820; border-bottom: 1px solid #262c3a; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; color: #cbd5e1; overflow-x: auto; }
+  .tool-btn { background: transparent; border: 1px solid transparent; color: #cbd5e1; padding: 4px 9px; border-radius: 4px; cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .tool-btn:hover { background: #1e2636; }
+  .tool-btn.active { background: #263044; color: #fff; border-color: #3b82f6; }
+  .main { flex: 1; display: flex; position: relative; overflow: hidden; }
+  .sidebar { width: 310px; background: #12151c; border-right: 1px solid #262c3a; padding: 12px; display: flex; flex-direction: column; gap: 11px; z-index: 10; }
+  .panel-title { font-size: 12px; color: #94a3b8; border-bottom: 1px solid #232936; padding-bottom: 5px; display: flex; justify-content: space-between; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; }
+  .btn-group { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: #0d1016; padding: 3px; border-radius: 6px; border: 1px solid #262c3a; }
+  .btn-group button { background: transparent; border: none; color: #94a3b8; padding: 6px 0; border-radius: 4px; cursor: pointer; font-size: 12px; }
+  .btn-group button.on { background: #334155; color: #fff; font-weight: 600; }
+  .status-item { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .dot-ok { width: 18px; height: 18px; border-radius: 50%; background: #4ade80; color: #052e16; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 11px; margin-right: 8px; }
+  .pill-btn { background: #1e2430; border: 1px solid #334155; color: #93c5fd; padding: 4px 10px; border-radius: 12px; font-size: 11px; cursor: pointer; }
+  .cam-box { width: 100%; border-radius: 6px; overflow: hidden; border: 1px solid #262c3a; background: #000; }
+  .cam-box img { width: 100%; display: block; aspect-ratio: 16/10; object-fit: cover; }
+  .emergency-btn { background: #93c5fd; color: #0f172a; border: none; padding: 8px; border-radius: 18px; font-weight: 600; font-size: 12px; cursor: pointer; }
+  .controls { background: #0d1016; border: 1px solid #262c3a; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+  .controls input[type=range] { width: 100%; accent-color: #22c55e; }
+  .mode-bar { margin-top: auto; background: linear-gradient(90deg, #15803d, #22c55e); color: #ecfdf5; text-align: center; padding: 12px; border-radius: 6px; font-weight: 700; letter-spacing: 1.5px; font-size: 13px; box-shadow: 0 0 18px rgba(34,197,94,0.35); }
+  .viewport { flex: 1; position: relative; }
+  #canvas3d { width: 100%; height: 100%; display: block; }
+  .hud-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(18, 22, 30, 0.78); backdrop-filter: blur(8px); border: 1px solid rgba(148,163,184,0.2); border-radius: 36px; padding: 8px 24px; display: flex; align-items: center; gap: 22px; pointer-events: none; }
+  .gear { width: 30px; height: 30px; border-radius: 8px; background: rgba(255,255,255,0.12); display: flex; align-items: center; justify-content: center; font-weight: 700; color: #4ade80; }
+  .speed-box { text-align: center; }
+  .speed-val { font-size: 28px; font-weight: 300; line-height: 1; color: #fff; }
+  .speed-unit { font-size: 10px; color: #94a3b8; }
+  .limit { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #ef4444; background: #1e293b; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+  .hud-right { position: absolute; top: 14px; right: 16px; background: rgba(18, 22, 30, 0.78); backdrop-filter: blur(8px); border: 1px solid rgba(148,163,184,0.2); border-radius: 14px; padding: 10px 14px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+  .toast { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.9); border: 1px solid #38bdf8; color: #e0f2fe; padding: 6px 14px; border-radius: 20px; font-size: 12px; pointer-events: none; display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+  <div class="menubar"><span>File</span><span>Panels</span><span>Help</span></div>
+  <div class="topbar" id="toolbar">
+    <button class="tool-btn active" data-tool="interact">✋ Interact</button>
+    <button class="tool-btn" data-tool="move">🎥 Move Camera</button>
+    <button class="tool-btn" data-tool="focus">🎯 Focus Camera</button>
+    <button class="tool-btn" data-tool="measure">📏 Measure</button>
+    <button class="tool-btn" data-tool="goal">🚩 2D Goal Pose</button>
+    <button class="tool-btn" data-tool="ped">🚶 2D Dummy Pedestrian</button>
+    <button class="tool-btn" data-tool="car">🚗 2D Dummy Car</button>
+    <button class="tool-btn" data-tool="bus">🚌 2D Dummy Bus</button>
+    <button class="tool-btn" data-tool="clear" style="color:#f87171">🗑️ Clear</button>
+  </div>
+  <div class="main">
+    <div class="sidebar">
+      <div class="panel-title"><span>AutowareStatePanel</span><span>×</span></div>
+      <div class="row"><span>Autoware Control</span><span style="color:#4ade80;font-weight:600">● ON</span></div>
+      <div class="btn-group">
+        <button class="on" id="modeAuto">Auto</button><button id="modeLocal">Local</button><button>Remote</button><button id="btnStop">Stop</button>
+      </div>
+      <div class="status-item"><div><span class="dot-ok">✓</span>Routing | Set</div><button class="pill-btn" id="btnClearRoute">Clear Route</button></div>
+      <div class="status-item"><div><span class="dot-ok">✓</span>Localization | Initialized</div><span class="pill-btn">GNSS/INS</span></div>
+      <div class="cam-box"><img id="camImg" src="/api/cam/0" /></div>
+      <button class="emergency-btn" id="btnPlayPause">Pause Playback</button>
+      <div class="controls">
+        <div class="row"><span>Frame: <b id="lblFrame">0</b></span><label><input type="checkbox" id="chkFollow" checked /> Follow Car</label></div>
+        <input type="range" id="slider" min="0" max="100" value="0" />
+        <div class="row">
+          <label><input type="checkbox" id="chkMap" checked /> HD Map</label>
+          <label><input type="checkbox" id="chkLidar" checked /> LiDAR</label>
+          <label><input type="checkbox" id="chkPath" checked /> Path</label>
+        </div>
+      </div>
+      <div class="mode-bar" id="modeBar">AUTONOMOUS</div>
+    </div>
+
+    <div class="viewport">
+      <canvas id="canvas3d"></canvas>
+      <div class="hud-top">
+        <div class="gear">D</div>
+        <div class="speed-box"><div class="speed-val" id="hudSpeed">0</div><div class="speed-unit">km/h</div></div>
+        <div class="limit">50</div>
+      </div>
+      <div class="hud-right">
+        <div>🛣️ <b id="hudDist">0 m</b></div>
+        <div>⏱️ <span id="hudEta">0.0 min</span></div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const canvas = document.getElementById('canvas3d');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setClearColor(0x080a0f, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.5, 1200);
+camera.up.set(0, 0, 1);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.8));
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(30, -30, 80);
+scene.add(dirLight);
+
+function resize() {
+  const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+const init = await (await fetch('/api/init')).json();
+const poses = init.poses;
+const N = init.n_frames;
+document.getElementById('slider').max = N - 1;
+
+// HD Map
+const mapGroup = new THREE.Group();
+function addLines(arr, color, opacity=0.7) {
+  if (!arr.length) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3));
+  mapGroup.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color, transparent: true, opacity })));
+}
+addLines(init.map.lane,   0x94a3b8, 0.55);
+addLines(init.map.border, 0x38bdf8, 0.70);
+addLines(init.map.cross,  0xfacc15, 0.85);
+addLines(init.map.stop,   0xef4444, 0.95);
+scene.add(mapGroup);
+
+// Planned trajectory ribbon
+let pathMesh = null;
+function buildPathRibbon(startIdx) {
+  if (pathMesh) { scene.remove(pathMesh); pathMesh.geometry.dispose(); }
+  const endIdx = Math.min(startIdx + 65, N - 1);
+  if (endIdx <= startIdx + 1) return;
+  const verts = [], halfW = 1.15;
+  for (let i = startIdx; i < endIdx; i++) {
+    const p0 = poses[i], p1 = poses[i+1];
+    const yaw0 = p0[3], yaw1 = p1[3];
+    const nx0 = -Math.sin(yaw0)*halfW, ny0 = Math.cos(yaw0)*halfW;
+    const nx1 = -Math.sin(yaw1)*halfW, ny1 = Math.cos(yaw1)*halfW;
+    const a = [p0[0]+nx0, p0[1]+ny0, p0[2]+0.12], b = [p0[0]-nx0, p0[1]-ny0, p0[2]+0.12];
+    const c = [p1[0]+nx1, p1[1]+ny1, p1[2]+0.12], d = [p1[0]-nx1, p1[1]-ny1, p1[2]+0.12];
+    verts.push(...a, ...b, ...c, ...b, ...d, ...c);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  pathMesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x10f588, transparent: true, opacity: 0.65, side: THREE.DoubleSide }));
+  pathMesh.visible = document.getElementById('chkPath').checked;
+  scene.add(pathMesh);
+}
+
+// Ego car
+const carGroup = new THREE.Group();
+const body = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.9, 1.3), new THREE.MeshStandardMaterial({ color: 0x64748b, transparent: true, opacity: 0.8 }));
+body.position.z = 0.75;
+const wire = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(4.55, 1.95, 1.35)), new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+wire.position.z = 0.75;
+carGroup.add(body, wire);
+scene.add(carGroup);
+
+// User-placed objects (dummy cars, goal pose, measurements)
+const userGroup = new THREE.Group();
+scene.add(userGroup);
+
+// LiDAR
+const lidarGeo = new THREE.BufferGeometry();
+const lidarPts = new THREE.Points(lidarGeo, new THREE.PointsMaterial({ size: 0.48, vertexColors: true, sizeAttenuation: true }));
+scene.add(lidarPts);
+
+// Toolbar interaction
+let activeTool = 'interact', measureStart = null;
+const toast = document.getElementById('toast');
+function showToast(msg) { toast.textContent = msg; toast.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(() => toast.style.display = 'none', 2600); }
+
+document.querySelectorAll('.tool-btn').forEach(btn => {
+  btn.onclick = () => {
+    const t = btn.dataset.tool;
+    if (t === 'clear') { userGroup.clear(); measureStart = null; showToast('Da xoa toan bo vat the & do khoang cach'); return; }
+    if (t === 'focus') { document.getElementById('chkFollow').checked = true; showToast('Da khoa camera theo xe'); return; }
+    document.querySelectorAll('.tool-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeTool = t;
+    if (t === 'move') { document.getElementById('chkFollow').checked = false; showToast('Che do xoay/keo camera tu do'); }
+    else if (t === 'measure') { measureStart = null; showToast('Click 2 diem tren ban do de do khoang cach (m)'); }
+    else if (t === 'goal') showToast('Click len duong de dat 2D Goal Pose');
+    else if (t === 'car' || t === 'bus' || t === 'ped') showToast('Click len duong de tha khung 3D gia lap');
+  };
+});
+
+const raycaster = new THREE.Raycaster(), mouse = new THREE.Vector2();
+canvas.addEventListener('pointerdown', (e) => {
+  if (activeTool === 'interact' || activeTool === 'move') return;
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouse, camera);
+  const zPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -poses[idx][2]);
+  const hit = new THREE.Vector3();
+  if (!raycaster.ray.intersectPlane(zPlane, hit)) return;
+
+  if (activeTool === 'measure') {
+    if (!measureStart) { measureStart = hit.clone(); showToast('Da chon diem 1 — click diem 2...'); }
+    else {
+      const dist = measureStart.distanceTo(hit);
+      const g = new THREE.BufferGeometry().setFromPoints([measureStart.clone().setZ(hit.z+0.3), hit.clone().setZ(hit.z+0.3)]);
+      userGroup.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xfacc15 })));
+      showToast(`Khoang cach: ${dist.toFixed(2)} m`);
+      measureStart = null;
+    }
+  } else if (activeTool === 'goal') {
+    const arrow = new THREE.ArrowHelper(new THREE.Vector3(Math.cos(poses[idx][3]), Math.sin(poses[idx][3]), 0), hit.clone().setZ(hit.z+0.3), 5.0, 0x22c55e, 1.4, 0.9);
+    userGroup.add(arrow);
+    showToast(`Da dat Goal Pose tai (${hit.x.toFixed(1)}, ${hit.y.toFixed(1)})`);
+  } else {
+    const dims = activeTool === 'bus' ? [10.0, 2.5, 3.0] : (activeTool === 'ped' ? [0.7, 0.7, 1.7] : [4.4, 1.9, 1.5]);
+    const box = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(...dims)), new THREE.LineBasicMaterial({ color: 0x38bdf8 }));
+    box.position.set(hit.x, hit.y, hit.z + dims[2]/2);
+    box.rotation.z = poses[idx][3];
+    userGroup.add(box);
+    showToast(`Da them ${activeTool.toUpperCase()} 3D`);
+  }
+});
+
+let idx = 0, playing = true, busy = false;
+async function loadFrame(i) {
+  if (busy) return;
+  busy = true;
+  const p = poses[i];
+  carGroup.position.set(p[0], p[1], p[2]);
+  carGroup.rotation.z = p[3];
+  buildPathRibbon(i);
+
+  document.getElementById('lblFrame').textContent = `${i} / ${N-1}`;
+  document.getElementById('slider').value = i;
+  document.getElementById('hudSpeed').textContent = Math.round(p[4]);
+  document.getElementById('hudDist').textContent = `${Math.round(p[5])} m`;
+  document.getElementById('hudEta').textContent = `${(p[5] / Math.max(p[4]/3.6, 5.0) / 60).toFixed(1)} min`;
+  document.getElementById('camImg').src = `/api/cam/${i}`;
+
+  if (document.getElementById('chkFollow').checked) {
+    const yaw = p[3];
+    camera.position.set(p[0] - Math.cos(yaw)*24, p[1] - Math.sin(yaw)*24, p[2] + 18);
+    controls.target.set(p[0] + Math.cos(yaw)*18, p[1] + Math.sin(yaw)*18, p[2] + 1);
+  }
+  try {
+    const buf = await (await fetch(`/api/lidar/${i}`)).arrayBuffer();
+    const f = new Float32Array(buf), count = f.length / 6;
+    const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+    for (let k = 0; k < count; k++) {
+      pos[k*3]=f[k*6]; pos[k*3+1]=f[k*6+1]; pos[k*3+2]=f[k*6+2];
+      col[k*3]=f[k*6+3]; col[k*3+1]=f[k*6+4]; col[k*3+2]=f[k*6+5];
+    }
+    lidarGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    lidarGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  } catch (e) {}
+  busy = false;
+}
+
+document.getElementById('btnPlayPause').onclick = () => {
+  playing = !playing;
+  document.getElementById('btnPlayPause').textContent = playing ? 'Pause Playback' : 'Resume Autonomous';
+  document.getElementById('modeBar').textContent = playing ? 'AUTONOMOUS' : 'PAUSED';
+};
+document.getElementById('btnStop').onclick = () => { playing = false; document.getElementById('modeBar').textContent = 'STOPPED'; };
+document.getElementById('btnClearRoute').onclick = () => { document.getElementById('chkPath').checked = false; if (pathMesh) pathMesh.visible = false; };
+document.getElementById('slider').oninput = (e) => { idx = Number(e.target.value); loadFrame(idx); };
+document.getElementById('chkMap').onchange   = (e) => mapGroup.visible = e.target.checked;
+document.getElementById('chkLidar').onchange = (e) => lidarPts.visible = e.target.checked;
+document.getElementById('chkPath').onchange  = (e) => { if (pathMesh) pathMesh.visible = e.target.checked; };
+
+await loadFrame(0);
+setInterval(() => { if (playing && !busy) { idx = (idx + 1) % N; loadFrame(idx); } }, 140);
+(function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); })();
+</script>
+</body>
+</html>
+

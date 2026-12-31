@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<title>KITScenes BMap Viewer (2D / 3D HD Map + LiDAR + Camera)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+  body { background: #0b0f17; color: #e2e8f0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+  .header { height: 44px; background: #111827; border-bottom: 1px solid #1f2937; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; gap: 12px; }
+  .brand { font-weight: 700; font-size: 14px; color: #f8fafc; display: flex; align-items: center; gap: 8px; }
+  .badge { font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; }
+  .badge-src { background: #064e3b; color: #6ee7b7; border: 1px solid #10b981; }
+  .badge-der { background: #451a03; color: #fcd34d; border: 1px solid #f59e0b; }
+  .header-controls { display: flex; align-items: center; gap: 8px; }
+  select, input[type=text] { background: #1f2937; border: 1px solid #374151; color: #f1f5f9; padding: 5px 8px; border-radius: 5px; font-size: 12px; }
+  .btn { background: #1f2937; border: 1px solid #374151; color: #e2e8f0; padding: 5px 11px; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 500; }
+  .btn:hover { background: #374151; }
+  .btn.active { background: #2563eb; border-color: #3b82f6; color: #fff; }
+  .main { flex: 1; display: flex; overflow: hidden; }
+  .left-panel { width: 290px; background: #0f172a; border-right: 1px solid #1e293b; display: flex; flex-direction: column; overflow-y: auto; padding: 10px; gap: 10px; }
+  .right-panel { width: 330px; background: #0f172a; border-left: 1px solid #1e293b; display: flex; flex-direction: column; overflow-y: auto; padding: 10px; gap: 10px; }
+  .card { background: #131c31; border: 1px solid #1e293b; border-radius: 7px; padding: 9px; display: flex; flex-direction: column; gap: 7px; }
+  .card-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; display: flex; justify-content: space-between; align-items: center; }
+  .layer-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; padding: 2px 0; }
+  .layer-row label { display: flex; align-items: center; gap: 7px; cursor: pointer; flex: 1; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; flex-shrink: 0; }
+  .count { font-size: 11px; color: #64748b; font-variant-numeric: tabular-nums; }
+  .viewport { flex: 1; position: relative; background: #090d16; }
+  #canvas3d { width: 100%; height: 100%; display: block; }
+  .hud-bottom { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); background: rgba(15,23,42,0.88); backdrop-filter: blur(8px); border: 1px solid #334155; border-radius: 10px; padding: 8px 14px; display: flex; align-items: center; gap: 12px; font-size: 12px; min-width: 520px; }
+  .hud-bottom input[type=range] { flex: 1; accent-color: #3b82f6; }
+  .hud-top-left { position: absolute; top: 10px; left: 10px; background: rgba(15,23,42,0.84); border: 1px solid #334155; border-radius: 6px; padding: 6px 10px; font-size: 11px; color: #cbd5e1; pointer-events: none; line-height: 1.5; }
+  .search-results { max-height: 150px; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; }
+  .search-item { background: #1e293b; border: 1px solid #334155; border-radius: 4px; padding: 4px 7px; font-size: 11px; cursor: pointer; display: flex; justify-content: space-between; }
+  .search-item:hover { background: #334155; }
+  .kv { display: grid; grid-template-columns: 95px 1fr; gap: 4px; font-size: 11.5px; }
+  .kv .k { color: #94a3b8; }
+  .kv .v { color: #f1f5f9; word-break: break-all; }
+  .topo-chip { display: inline-block; background: #1e3a8a; color: #bfdbfe; padding: 2px 6px; border-radius: 4px; font-size: 11px; margin: 2px 3px 2px 0; cursor: pointer; }
+  .topo-chip:hover { background: #2563eb; color: #fff; }
+  .cam-wrap { width: 100%; border-radius: 6px; overflow: hidden; border: 1px solid #334155; background: #000; }
+  .cam-wrap img { width: 100%; display: block; aspect-ratio: 16/10; object-fit: cover; }
+  .note-box { font-size: 11px; color: #94a3b8; line-height: 1.45; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span>KITScenes BMap Viewer</span>
+      <span class="badge badge-src">Lanelet2 + LiDAR + Camera</span>
+    </div>
+    <div class="header-controls">
+      <select id="selScene"></select>
+      <button class="btn" id="btnModeBMap">Chỉ Base Map (BMap)</button>
+      <button class="btn" id="btnModeHDMap">Chỉ HD Map</button>
+      <button class="btn active" id="btnModeBoth">BMap + HD Map</button>
+      <span style="color:#334155">|</span>
+      <button class="btn active" id="btn2D">2D Top-Down</button>
+      <button class="btn" id="btn3D">3D View</button>
+      <button class="btn" id="btnTheme">Sáng / Tối</button>
+      <button class="btn" id="btnReset">Về Tâm</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- CỘT TRÁI: TÌM KIẾM + LỚP BẢN ĐỒ -->
+    <div class="left-panel">
+      <div class="card">
+        <div class="card-title">Tìm kiếm đối tượng (ID / Loại)</div>
+        <input type="text" id="txtSearch" placeholder="VD: de206, stop_line, crosswalk, 23350..." />
+        <div class="search-results" id="searchResults"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span>Các lớp bản đồ thực tế</span><span id="lblLayerTotal"></span></div>
+        <div id="layerList"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Base Map (BMap) & Cảm biến</div>
+        <div class="layer-row"><label><input type="checkbox" id="chkSat" checked /><span class="swatch" style="background:#0ea5e9"></span>Ảnh vệ tinh thực tế <span class="badge badge-der">Tham chiếu</span></label></div>
+        <div class="layer-row"><label><input type="checkbox" id="chkBMap" checked /><span class="swatch" style="background:#cbd5e1"></span>Base Map 3D (LiDAR Refl.) <span class="badge badge-src">BMap</span></label><span id="lblBMapPts" class="count">...</span></div>
+        <div class="layer-row"><label><input type="checkbox" id="chkLidar" checked /><span class="swatch" style="background:#ef4444"></span>LiDAR Frame hiện tại</label></div>
+        <div class="layer-row"><label><input type="checkbox" id="chkEgo" checked /><span class="swatch" style="background:#10b981"></span>Ego Car & Trajectory</label></div>
+        <div class="layer-row"><label><input type="checkbox" id="chkFollow" />Bám theo xe (Follow)</label></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Thông số dữ liệu gốc</div>
+        <div class="note-box" id="summaryBox">Đang nạp...</div>
+      </div>
+    </div>
+
+    <!-- GIỮA: VIEWPORT 2D/3D -->
+    <div class="viewport">
+      <canvas id="canvas3d"></canvas>
+      <div class="hud-top-left" id="hudInfo">Click đối tượng trên bản đồ để xem chi tiết | Kéo chuột để Pan/Xoay | Lăn chuột để Zoom</div>
+      <div class="hud-bottom">
+        <button class="btn" id="btnPlay">▶ Play</button>
+        <input type="range" id="slider" min="0" max="1" value="0" />
+        <span id="lblFrame" style="min-width:140px;text-align:right;font-variant-numeric:tabular-nums;">Frame 0 | 0.00s</span>
+      </div>
+    </div>
+
+    <!-- CỘT PHẢI: CAMERA + OBJECT INSPECTOR -->
+    <div class="right-panel">
+      <div class="card">
+        <div class="card-title">
+          <span>Camera đồng bộ</span>
+          <select id="selCam" style="padding:2px 5px;font-size:11px;"></select>
+        </div>
+        <div class="cam-wrap"><img id="camImg" alt="Camera" /></div>
+        <div class="layer-row">
+          <label><input type="checkbox" id="chkProj" checked />Chiếu HD Map lên ảnh Camera</label>
+          <span id="lblSpeed" class="count">0 km/h</span>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;">
+        <div class="card-title"><span>Chi tiết đối tượng (Inspector)</span><span id="lblSelId" class="count">Chưa chọn</span></div>
+        <div id="inspectorBody" class="note-box">Click vào bất kỳ làn đường (Drivable Area), vạch kẻ, biển báo, đèn giao thông hoặc cột đèn nào trên bản đồ (hoặc chọn từ ô tìm kiếm) để xem ID, tọa độ XYZ, tags và kết nối topology.</div>
+      </div>
+    </div>
+  </div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const LAYER_META = [
+  { key: 'drivable_area',       label: 'Drivable Area (Polygon)', color: '#38bdf8', origin: 'src' },
+  { key: 'pedestrian_crossing', label: 'Pedestrian Crossing',     color: '#facc15', origin: 'src' },
+  { key: 'road_border',         label: 'Road Border',             color: '#22c55e', origin: 'src' },
+  { key: 'curbstone',           label: 'Curbstone (High/Low)',    color: '#4ade80', origin: 'src' },
+  { key: 'solid_line',          label: 'Solid Line',              color: '#f8fafc', origin: 'src' },
+  { key: 'dashed_line',         label: 'Dashed Line',             color: '#60a5fa', origin: 'src' },
+  { key: 'lane_boundaries',     label: 'Lane Boundaries (Virt.)', color: '#94a3b8', origin: 'src' },
+  { key: 'centerline',          label: 'Centerline',              color: '#f87171', origin: 'der' },
+  { key: 'stop_line',           label: 'Stop Line',               color: '#ef4444', origin: 'src' },
+  { key: 'traffic_lights',      label: 'Traffic Lights (3D)',     color: '#fbbf24', origin: 'src' },
+  { key: 'traffic_signs',       label: 'Traffic Signs',           color: '#38bdf8', origin: 'src' },
+  { key: 'other_objects',       label: 'Other (Poles 3D/Arrows)', color: '#a78bfa', origin: 'src' },
+];
+
+const canvas = document.getElementById('canvas3d');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+let darkTheme = true;
+renderer.setClearColor(0x090d16, 1);
+
+const scene = new THREE.Scene();
+const perspCam = new THREE.PerspectiveCamera(50, 1, 0.5, 2500);
+perspCam.up.set(0, 0, 1);
+const orthoCam = new THREE.OrthographicCamera(-120, 120, 120, -120, -500, 1500);
+orthoCam.up.set(0, 1, 0);
+let activeCam = orthoCam;
+let is3D = false;
+
+let controls = new OrbitControls(activeCam, canvas);
+controls.enableDamping = true;
+controls.enableRotate = false;
+controls.screenSpacePanning = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const dl = new THREE.DirectionalLight(0xffffff, 0.7);
+dl.position.set(60, -40, 120);
+scene.add(dl);
+
+const satRoot = new THREE.Group();
+const mapRoot = new THREE.Group();
+const egoRoot = new THREE.Group();
+const highlightGroup = new THREE.Group();
+scene.add(satRoot, mapRoot, egoRoot, highlightGroup);
+
+const bmapGeo = new THREE.BufferGeometry();
+const bmapMat = new THREE.PointsMaterial({ size: 0.18, vertexColors: true, sizeAttenuation: true });
+const bmapPts = new THREE.Points(bmapGeo, bmapMat);
+scene.add(bmapPts);
+
+const lidarGeo = new THREE.BufferGeometry();
+const lidarMat = new THREE.PointsMaterial({ size: 0.35, vertexColors: true, sizeAttenuation: true });
+const lidarPts = new THREE.Points(lidarGeo, lidarMat);
+scene.add(lidarPts);
+
+let currentSceneId = null;
+let mapData = null;
+let layerGroups = {};
+let pickables = [];
+let carMesh = null;
+let frameIdx = 0, playing = false, busy = false;
+
+function resize() {
+  const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / Math.max(h, 1);
+  perspCam.aspect = aspect;
+  perspCam.updateProjectionMatrix();
+  const halfH = (orthoCam.top - orthoCam.bottom) / 2;
+  orthoCam.left = -halfH * aspect;
+  orthoCam.right = halfH * aspect;
+  orthoCam.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+resize();
+
+function switchCamera(to3D) {
+  is3D = to3D;
+  const tgt = controls.target.clone();
+  controls.dispose();
+  if (is3D) {
+    activeCam = perspCam;
+    perspCam.position.set(tgt.x - 35, tgt.y - 45, 38);
+    controls = new OrbitControls(perspCam, canvas);
+    controls.enableRotate = true;
+    controls.enableDamping = true;
+    controls.target.copy(tgt);
+    lidarMat.size = 0.28;
+    bmapMat.size = 0.18;
+  } else {
+    activeCam = orthoCam;
+    orthoCam.position.set(tgt.x, tgt.y, 260);
+    orthoCam.zoom = 1.6;
+    orthoCam.updateProjectionMatrix();
+    controls = new OrbitControls(orthoCam, canvas);
+    controls.enableRotate = false;
+    controls.screenSpacePanning = true;
+    controls.enableDamping = true;
+    controls.target.set(tgt.x, tgt.y, 0);
+    lidarMat.size = 1.6;
+    bmapMat.size = 1.1;
+  }
+  document.getElementById('btn2D').classList.toggle('active', !is3D);
+  document.getElementById('btn3D').classList.toggle('active', is3D);
+}
+
+function focusOn(x, y, z = 0) {
+  controls.target.set(x, y, is3D ? z : 0);
+  if (is3D) {
+    perspCam.position.set(x - 22, y - 22, z + 18);
+  } else {
+    orthoCam.position.set(x, y, 260);
+    orthoCam.zoom = 3.2;
+    orthoCam.updateProjectionMatrix();
+  }
+}
+
+function clearGroup(g) {
+  while (g.children.length) {
+    const c = g.children[0];
+    g.remove(c);
+    if (c.geometry) c.geometry.dispose();
+    if (c.material) c.material.dispose();
+  }
+}
+
+function buildSceneGeometry(data) {
+  clearGroup(mapRoot);
+  clearGroup(egoRoot);
+  clearGroup(highlightGroup);
+  layerGroups = {};
+  pickables = [];
+
+  for (const m of LAYER_META) {
+    const grp = new THREE.Group();
+    grp.name = m.key;
+    layerGroups[m.key] = grp;
+    mapRoot.add(grp);
+  }
+
+  // 1. Drivable Area (Polygon surfaces from Lanelet2 boundaries)
+  for (const item of data.drivable_meshes) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(item.verts, 3));
+    g.computeVertexNormals();
+    const col = item.subtype === 'bicycle_lane' ? 0x0f766e : (item.subtype === 'emergency_lane' ? 0x334155 : 0x1e3a5f);
+    const mat = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.52, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.userData = { objId: item.id };
+    layerGroups.drivable_area.add(mesh);
+    pickables.push(mesh);
+  }
+
+  // 2. Crosswalk polygons
+  for (const item of data.crosswalk_meshes) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(item.verts, 3));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+    mesh.position.z = 0.02;
+    mesh.userData = { objId: item.id };
+    layerGroups.pedestrian_crossing.add(mesh);
+    pickables.push(mesh);
+  }
+
+  // 3. Derived Centerlines
+  for (const item of data.centerlines) {
+    const pts = item.pts.map(p => new THREE.Vector3(p[0], p[1], p[2]));
+    const g = new THREE.BufferGeometry().setFromPoints(pts);
+    const col = item.subtype === 'bicycle_lane' ? 0xa3e635 : 0xf87171;
+    const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.75 }));
+    line.userData = { objId: item.id };
+    layerGroups.centerline.add(line);
+  }
+
+  // 4. Way polylines
+  const lineColors = {
+    road_border: 0x22c55e, curbstone: 0x4ade80, solid_line: 0xf8fafc,
+    dashed_line: 0x60a5fa, lane_boundaries: 0x94a3b8, stop_line: 0xef4444,
+    pedestrian_crossing: 0xfacc15, other_objects: 0xa78bfa,
+  };
+  for (const [layer, items] of Object.entries(data.lines)) {
+    const grp = layerGroups[layer] || layerGroups.other_objects;
+    for (const item of items) {
+      const pts = item.pts.map(p => new THREE.Vector3(p[0], p[1], p[2] + 0.05));
+      const g = new THREE.BufferGeometry().setFromPoints(pts);
+      const col = (layer === 'curbstone' && item.subtype === 'high') ? 0x16a34a : (lineColors[layer] || 0xcbd5e1);
+      const line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: col }));
+      line.userData = { objId: item.id };
+      grp.add(line);
+      pickables.push(line);
+    }
+  }
+
+  // 5. Real 3D Quads (Traffic Lights & Traffic Signs)
+  for (const [layer, items] of Object.entries(data.quads)) {
+    const grp = layerGroups[layer];
+    const isLight = layer === 'traffic_lights';
+    for (const item of items) {
+      let mesh;
+      if (item.pts.length >= 4 && item.ele_valid) {
+        const p = item.pts;
+        const verts = [...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]];
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: isLight ? 0xfbbf24 : 0x38bdf8, side: THREE.DoubleSide }));
+      } else {
+        const g = new THREE.SphereGeometry(0.45, 10, 10);
+        mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: isLight ? 0xfbbf24 : 0x38bdf8 }));
+        mesh.position.set(item.center[0], item.center[1], item.center[2] + 0.5);
+      }
+      mesh.userData = { objId: item.id };
+      grp.add(mesh);
+      pickables.push(mesh);
+    }
+  }
+
+  // 6. Real 3D Poles (using real p0, p1 and real radius from map.osm!)
+  for (const p of data.poles) {
+    const v0 = new THREE.Vector3(...p.p0), v1 = new THREE.Vector3(...p.p1);
+    const h = Math.max(v0.distanceTo(v1), 0.2);
+    const r = Math.max(p.radius, 0.06);
+    const g = new THREE.CylinderGeometry(r, r, h, 8);
+    g.rotateX(Math.PI / 2);
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xa78bfa }));
+    mesh.position.copy(v0).add(v1).multiplyScalar(0.5);
+    mesh.userData = { objId: p.id };
+    layerGroups.other_objects.add(mesh);
+    pickables.push(mesh);
+  }
+
+  // 7. Ego Trajectory + Car
+  if (data.poses.length > 1) {
+    const tpts = data.poses.map(p => new THREE.Vector3(p[0], p[1], p[2] - 1.7));
+    const tg = new THREE.BufferGeometry().setFromPoints(tpts);
+    egoRoot.add(new THREE.Line(tg, new THREE.LineBasicMaterial({ color: 0x10b981 })));
+  }
+  carMesh = new THREE.Group();
+  const cbody = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.9, 1.4), new THREE.MeshStandardMaterial({ color: 0x10b981, transparent: true, opacity: 0.85 }));
+  cbody.position.z = -1.1;
+  carMesh.add(cbody);
+  egoRoot.add(carMesh);
+
+  // Build Layer UI (ONLY layers with count > 0!)
+  const listEl = document.getElementById('layerList');
+  listEl.innerHTML = '';
+  let activeCount = 0;
+  for (const m of LAYER_META) {
+    const cnt = data.layer_counts[m.key] || 0;
+    if (cnt === 0) continue;
+    activeCount++;
+    const row = document.createElement('div');
+    row.className = 'layer-row';
+    const tag = m.origin === 'der' ? '<span class="badge badge-der">Suy dẫn</span>' : '';
+    row.innerHTML = `<label><input type="checkbox" checked data-layer="${m.key}" /><span class="swatch" style="background:${m.color}"></span>${m.label} ${tag}</label><span class="count">${cnt}</span>`;
+    row.querySelector('input').onchange = (e) => { layerGroups[m.key].visible = e.target.checked; };
+    listEl.appendChild(row);
+  }
+  document.getElementById('lblLayerTotal').textContent = `${activeCount} lớp`;
+
+  // Summary box
+  const s = data.summary;
+  document.getElementById('summaryBox').innerHTML =
+    `<b>Origin:</b> ${s.origin.latitude.toFixed(5)}, ${s.origin.longitude.toFixed(5)}<br>` +
+    `<b>Nodes / Ways / Lanelets:</b> ${s.total_nodes} / ${s.total_ways} / ${s.total_lanelets}<br>` +
+    `<b>Độ cao gốc (ele):</b> ${s.ele_range_m[0]}m → ${s.ele_range_m[1]}m (thiếu ele: ${s.missing_ele_nodes} nodes)<br>` +
+    `<b>Centerline gốc:</b> ${s.explicit_centerlines} (được tính từ ranh giới trái/phải)<br>` +
+    `<b>LiDAR:</b> ${s.lidar_unit_note}`;
+
+  // Cameras & Slider
+  const selCam = document.getElementById('selCam');
+  selCam.innerHTML = s.available_cameras.map(c => `<option value="${c}" ${c===s.default_camera?'selected':''}>${c}</option>`).join('');
+  document.getElementById('slider').max = Math.max(s.n_frames - 1, 0);
+}
+
+function selectObject(objId, fly = false) {
+  const obj = mapData.objects[objId];
+  if (!obj) return;
+  clearGroup(highlightGroup);
+  const [x, y, z] = obj.xyz_local;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(1.2, 2.0, 24),
+    new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide })
+  );
+  ring.position.set(x, y, z + 0.25);
+  highlightGroup.add(ring);
+  if (fly) focusOn(x, y, z);
+
+  document.getElementById('lblSelId').textContent = obj.id;
+  let html = `<div class="kv">
+    <div class="k">ID:</div><div class="v"><b>${obj.id}</b> (${obj.osm_kind})</div>
+    <div class="k">Lớp / Loại:</div><div class="v">${obj.layer} — ${obj.type}${obj.subtype ? ' / ' + obj.subtype : ''}</div>
+    ${obj.label ? `<div class="k">Nhãn StVO:</div><div class="v"><b>${obj.label}</b></div>` : ''}
+    <div class="k">Nguồn dữ liệu:</div><div class="v">${obj.data_origin}</div>
+    <div class="k">Tọa độ XYZ (m):</div><div class="v">X=${obj.xyz_world[0]}, Y=${obj.xyz_world[1]}, Z=${obj.ele_valid ? obj.xyz_world[2] : '<span style="color:#f59e0b">null (thiếu ele)</span>'}</div>
+  </div>`;
+
+  if (obj.topology) {
+    const t = obj.topology;
+    const chips = (arr) => arr.length ? arr.map(id => `<span class="topo-chip" data-jump="${id}">${id}</span>`).join('') : '<span class="count">Không có</span>';
+    html += `<div style="margin-top:8px;border-top:1px solid #1e293b;padding-top:6px;font-size:11.5px;">
+      <b>Kết nối Lanelet (Topology):</b><br>
+      <div style="margin-top:4px;">Predecessors: ${chips(t.predecessors)}</div>
+      <div>Successors: ${chips(t.successors)}</div>
+      <div>Left / Right Adj: ${chips(t.left_adjacent)} / ${chips(t.right_adjacent)}</div>
+      <div>Regulatory IDs: <span class="count">${t.regulatory_elements.join(', ') || 'Không có'}</span></div>
+    </div>`;
+  }
+
+  const tagsStr = Object.entries(obj.tags || {}).map(([k, v]) => `<div><span style="color:#94a3b8">${k}:</span> ${v}</div>`).join('');
+  html += `<div style="margin-top:8px;border-top:1px solid #1e293b;padding-top:6px;font-size:11px;"><b>OSM Tags gốc:</b>${tagsStr}</div>`;
+
+  const body = document.getElementById('inspectorBody');
+  body.innerHTML = html;
+  body.querySelectorAll('[data-jump]').forEach(el => {
+    el.onclick = () => selectObject(el.dataset.jump, true);
+  });
+}
+
+// Click raycast to pick objects
+const raycaster = new THREE.Raycaster();
+raycaster.params.Line.threshold = 1.2;
+const mouse = new THREE.Vector2();
+let downPos = null;
+canvas.addEventListener('pointerdown', (e) => { downPos = { x: e.clientX, y: e.clientY }; });
+canvas.addEventListener('pointerup', (e) => {
+  if (!downPos || Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
+  const rect = canvas.getBoundingClientRect();
+  mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+  mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+  raycaster.setFromCamera(mouse, activeCam);
+  const hits = raycaster.intersectObjects(pickables.filter(o => o.parent.visible), false);
+  if (hits.length > 0 && hits[0].object.userData.objId) {
+    selectObject(hits[0].object.userData.objId, false);
+  }
+});
+
+// Search by ID or type/subtype
+document.getElementById('txtSearch').oninput = (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  const res = document.getElementById('searchResults');
+  res.innerHTML = '';
+  if (!q || !mapData) return;
+  const matches = Object.values(mapData.objects).filter(o =>
+    o.id.toLowerCase().includes(q) ||
+    (o.type || '').toLowerCase().includes(q) ||
+    (o.subtype || '').toLowerCase().includes(q) ||
+    (o.label || '').toLowerCase().includes(q)
+  ).slice(0, 25);
+  for (const m of matches) {
+    const div = document.createElement('div');
+    div.className = 'search-item';
+    div.innerHTML = `<span><b>${m.id}</b></span><span style="color:#94a3b8">${m.label || m.subtype || m.type}</span>`;
+    div.onclick = () => selectObject(m.id, true);
+    res.appendChild(div);
+  }
+};
+
+async function loadFrame(i) {
+  if (!mapData || busy) return;
+  busy = true;
+  frameIdx = i;
+  const p = mapData.poses[i];
+  if (p && carMesh) {
+    carMesh.position.set(p[0], p[1], p[2]);
+    carMesh.rotation.z = p[3];
+    document.getElementById('lblFrame').textContent = `Frame ${i}/${mapData.poses.length-1} | ${p[5].toFixed(2)}s`;
+    document.getElementById('lblSpeed').textContent = `${p[4].toFixed(1)} km/h`;
+    document.getElementById('slider').value = i;
+    if (document.getElementById('chkFollow').checked) focusOn(p[0], p[1], p[2]);
+  }
+  const camName = document.getElementById('selCam').value;
+  const proj = document.getElementById('chkProj').checked ? '1' : '0';
+  if (camName) {
+    document.getElementById('camImg').src = `/api/scene/${currentSceneId}/cam/${i}?cam=${camName}&proj=${proj}`;
+  }
+  if (document.getElementById('chkLidar').checked) {
+    try {
+      const buf = await (await fetch(`/api/scene/${currentSceneId}/lidar/${i}`)).arrayBuffer();
+      const f = new Float32Array(buf), n = f.length / 6;
+      const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+      for (let k = 0; k < n; k++) {
+        pos[k*3]=f[k*6]; pos[k*3+1]=f[k*6+1]; pos[k*3+2]=f[k*6+2];
+        col[k*3]=f[k*6+3]; col[k*3+1]=f[k*6+4]; col[k*3+2]=f[k*6+5];
+      }
+      lidarGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      lidarGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    } catch (e) {}
+  }
+  busy = false;
+}
+
+async function loadBaseMap(sceneId) {
+  document.getElementById('lblBMapPts').textContent = 'Đang gộp...';
+  try {
+    const buf = await (await fetch(`/api/scene/${sceneId}/bmap`)).arrayBuffer();
+    const f = new Float32Array(buf), n = f.length / 6;
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+    for (let k = 0; k < n; k++) {
+      pos[k*3]=f[k*6]; pos[k*3+1]=f[k*6+1]; pos[k*3+2]=f[k*6+2];
+      col[k*3]=f[k*6+3]; col[k*3+1]=f[k*6+4]; col[k*3+2]=f[k*6+5];
+    }
+    bmapGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    bmapGeo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    document.getElementById('lblBMapPts').textContent = `${(n/1000).toFixed(1)}k`;
+  } catch (e) {
+    document.getElementById('lblBMapPts').textContent = '0';
+  }
+}
+
+function setMapMode(mode) {
+  const showBMap = mode === 'bmap' || mode === 'both';
+  const showHD   = mode === 'hdmap' || mode === 'both';
+  bmapPts.visible = showBMap;
+  mapRoot.visible = showHD;
+  document.getElementById('chkBMap').checked = showBMap;
+  document.getElementById('btnModeBMap').classList.toggle('active', mode === 'bmap');
+  document.getElementById('btnModeHDMap').classList.toggle('active', mode === 'hdmap');
+  document.getElementById('btnModeBoth').classList.toggle('active', mode === 'both');
+}
+
+function buildSatelliteUnderlay(summary) {
+  clearGroup(satRoot);
+  const lat0 = summary.origin.latitude, lon0 = summary.origin.longitude;
+  const [cx_off, cy_off] = summary.center_offset_xy;
+  const R = 6378137.0;
+  const cosLat0 = Math.cos(lat0 * Math.PI / 180);
+  // Tọa độ GPS tâm scene hiện tại
+  const cLat = lat0 + (cy_off / R) * (180 / Math.PI);
+  const cLon = lon0 + (cx_off / (R * cosLat0)) * (180 / Math.PI);
+
+  const z = 18; // ~0.6m/pixel rất nét
+  const n = 2 ** z;
+  const latRad = cLat * Math.PI / 180;
+  const tx0 = Math.floor((cLon + 180) / 360 * n);
+  const ty0 = Math.floor((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2 * n);
+
+  const tileToLon = (tx) => tx / n * 360 - 180;
+  const tileToLat = (ty) => Math.atan(Math.sinh(Math.PI * (1 - 2 * ty / n))) * 180 / Math.PI;
+  const llToLocal = (lat, lon) => [
+    (lon - lon0) * Math.PI / 180 * R * cosLat0 - cx_off,
+    (lat - lat0) * Math.PI / 180 * R - cy_off,
+  ];
+
+  const loader = new THREE.TextureLoader();
+  loader.setCrossOrigin('anonymous');
+  // Lưới 5x5 tile vệ tinh Esri World Imagery phủ ~600m x 600m quanh ngã tư
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dy = -2; dy <= 2; dy++) {
+      const tx = tx0 + dx, ty = ty0 + dy;
+      const [x0, y1] = llToLocal(tileToLat(ty), tileToLon(tx));
+      const [x1, y0] = llToLocal(tileToLat(ty + 1), tileToLon(tx + 1));
+      const w = x1 - x0, h = y1 - y0;
+      const url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${ty}/${tx}`;
+      loader.load(url, (tex) => {
+        tex.colorSpace = THREE.SRGBColorSpace;
+        const mesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(w, h),
+          new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.88 })
+        );
+        mesh.position.set((x0 + x1) / 2, (y0 + y1) / 2, -0.25);
+        satRoot.add(mesh);
+      });
+    }
+  }
+}
+
+async function loadScene(sceneId) {
+  currentSceneId = sceneId;
+  mapData = await (await fetch(`/api/scene/${sceneId}/map`)).json();
+  buildSceneGeometry(mapData);
+  buildSatelliteUnderlay(mapData.summary);
+  switchCamera(false);
+  focusOn(0, 0, 0);
+  setMapMode('both');
+  await loadFrame(0);
+  loadBaseMap(sceneId);
+}
+
+// Events
+document.getElementById('btnModeBMap').onclick  = () => setMapMode('bmap');
+document.getElementById('btnModeHDMap').onclick = () => setMapMode('hdmap');
+document.getElementById('btnModeBoth').onclick  = () => setMapMode('both');
+document.getElementById('chkSat').onchange      = (e) => { satRoot.visible = e.target.checked; };
+document.getElementById('chkBMap').onchange     = (e) => { bmapPts.visible = e.target.checked; };
+document.getElementById('btn2D').onclick = () => switchCamera(false);
+document.getElementById('btn3D').onclick = () => switchCamera(true);
+document.getElementById('btnReset').onclick = () => focusOn(0, 0, 0);
+document.getElementById('btnTheme').onclick = () => {
+  darkTheme = !darkTheme;
+  renderer.setClearColor(darkTheme ? 0x090d16 : 0xf8fafc, 1);
+};
+document.getElementById('btnPlay').onclick = () => {
+  playing = !playing;
+  document.getElementById('btnPlay').textContent = playing ? '⏸ Pause' : '▶ Play';
+};
+document.getElementById('slider').oninput = (e) => loadFrame(Number(e.target.value));
+document.getElementById('selCam').onchange = () => loadFrame(frameIdx);
+document.getElementById('chkProj').onchange = () => loadFrame(frameIdx);
+document.getElementById('chkLidar').onchange = (e) => { lidarPts.visible = e.target.checked; if (e.target.checked) loadFrame(frameIdx); };
+document.getElementById('chkEgo').onchange = (e) => { egoRoot.visible = e.target.checked; };
+
+// Init
+const scRes = await (await fetch('/api/scenes')).json();
+const selScene = document.getElementById('selScene');
+selScene.innerHTML = scRes.scenes.map(s => `<option value="${s}">${s}</option>`).join('');
+selScene.onchange = () => loadScene(selScene.value);
+if (scRes.scenes.length) await loadScene(scRes.scenes[0]);
+
+setInterval(() => { if (playing && !busy && mapData) loadFrame((frameIdx + 1) % mapData.poses.length); }, 180);
+(function animate() { requestAnimationFrame(animate); controls.update(); renderer.render(scene, activeCam); })();
+</script>
+</body>
+</html>
