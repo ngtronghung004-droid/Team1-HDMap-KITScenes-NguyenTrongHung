@@ -44,17 +44,14 @@ Team1-HDMap-KITScenes-NguyenTrongHung/
 ├── bmap_viewer/                                            # Ứng dụng KITScenes BMap Viewer (2D/3D + LiDAR + Camera)
 │   ├── server.py                                           # HTTP API Server (cổng 8095)
 │   ├── data_loader.py                                      # Đọc & chuẩn hóa map.osm, LiDAR, Camera, Calibration
-│   ├── static/index.html                                   # Giao diện Web Viewer 2D/3D tương tác
-│   └── autoware_ui.html                                    # Giao diện thử nghiệm theo phong cách Autoware
-├── scripts/                                                # Các script xử lý, dựng BMap & kiểm tra dữ liệu
-│   ├── build_bmap.py                                       # Dựng bản đồ nền BMap từ dữ liệu KITScenes
+│   └── static/index.html                                   # Giao diện Web Viewer 2D/3D tương tác
+├── kitscenes_raw/                                          # Dữ liệu scene KITScenes (~297 MB, chạy trực tiếp)
+│   └── c34c778f-ad8c-0aa9-7e1a-c86a73f887c7/               # HD Map (.osm), Calibration, Poses, 220 LiDAR, 7 Cameras
+├── scripts/                                                # Các script dựng BMap & kiểm tra dữ liệu
+│   ├── build_bmap.py                                       # Dựng bản đồ nền BMap + chiếu 6 camera & LiDAR
 │   ├── render_styled_bmap.py                               # Render ảnh BMap có styling
-│   ├── autoware_demo.py                                    # Demo cấu trúc bản đồ kiểu Autoware
-│   ├── demo_full.py / demo_local.py / demo_kitti360_style.py
 │   ├── inspect_lanelet2_osm.py                             # Phân tích & vẽ bản đồ vector Lanelet2 (.osm)
 │   └── inspect_pcd_bev.py                                  # Phân tích & chiếu BEV bản đồ Point Cloud (.pcd)
-├── sample_data/
-│   └── map_sample.osm                                      # File bản đồ Lanelet2 mẫu để chạy thử script
 ├── docs/                                                   # 3 tài liệu PDF chuyên đề (Evidence Tuần 2)
 │   ├── 01-KITScenes-va-Bieu-dien-HDMap.pdf
 │   ├── 02-So-sanh-Lanelet2-va-OpenDRIVE.pdf

@@ -277,9 +277,10 @@ def render_bmap(idx, poses_T, ways, lanelets, out_w=360, out_h=680):
     return buf
 
 def main():
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--scene", default=r"C:\kitscenes_demo\kitscenes_raw\c34c778f-ad8c-0aa9-7e1a-c86a73f887c7")
-    ap.add_argument("--out",   default=r"C:\kitscenes_demo\my_bmap_output")
+    ap.add_argument("--scene", default=os.path.join(repo_root, "kitscenes_raw", "c34c778f-ad8c-0aa9-7e1a-c86a73f887c7"))
+    ap.add_argument("--out",   default=os.path.join(repo_root, "output_bmap"))
     ap.add_argument("--step",  type=int, default=2, help="Buoc nhay frame khi xuat video")
     args = ap.parse_args()
 

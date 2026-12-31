@@ -5,8 +5,9 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Polygon, Rectangle, Circle
 from matplotlib.lines import Line2D
 
-SCENE = r"C:\kitscenes_demo\kitscenes_raw\c34c778f-ad8c-0aa9-7e1a-c86a73f887c7"
-OUT   = r"C:\kitscenes_demo\bmap_styled_kitscenes.png"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SCENE = os.path.join(REPO_ROOT, "kitscenes_raw", "c34c778f-ad8c-0aa9-7e1a-c86a73f887c7")
+OUT   = os.path.join(REPO_ROOT, "assets", "bmap_styled_kitscenes.png")
 
 # 1. Đọc origin.json & map.osm
 with open(os.path.join(SCENE, "maps", "origin.json"), "r") as f:
