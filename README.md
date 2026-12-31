@@ -1,4 +1,4 @@
-# Team 1 – HDMap Generation (Phase 1): KITScenes & HDMap Survey
+# Team 1 – HDMap Generation (Phase 1): KITScenes BMap Viewer & HDMap Survey
 
 - **Thành viên:** Nguyễn Trọng Hùng
 - **Nhóm:** Team 1 – HDMap Generation (*E2E Data Foundation & Scenario Intelligence*)
@@ -6,14 +6,31 @@
 
 ---
 
-## 1. Tổng quan nội dung
+## 1. Minh chứng thực nghiệm: KITScenes BMap Viewer (2D / 3D HD Map + LiDAR + Camera)
 
-Repository này lưu trữ toàn bộ kết quả nghiên cứu, tài liệu chuyên đề, sơ đồ minh họa và script khám phá dữ liệu cho Phase 1:
+Ứng dụng Web Viewer chạy local (`http://127.0.0.1:8095/`) đọc trực tiếp dữ liệu gốc từ **KITScenes** (read-only, không chỉnh sửa dữ liệu nguồn) để trực quan hóa đồng thời:
+- **Bản đồ HD Map (Lanelet2 `.osm`):** 529 lanelets, 1.400 ways, 4.231 nodes (cao độ `ele`: `[144.266, 155.411] m`, tự động lọc sentinel `-FLT_MAX` ở 113 node thiếu cao độ), phân biệt dữ liệu gốc (*Source*) và đường tâm suy dẫn (*Derived Centerline*), hiển thị biển báo StVO.
+- **Cảm biến LiDAR 3D & Accumulated Base Map:** 220 frames, ~39.529 điểm LiDAR/frame, tích lũy bản đồ nền 3D (`.bmap` / point cloud).
+- **Hệ thống 7 Camera đồng bộ & chiếu bản đồ lên ảnh (`proj=1`):** `camera_base_front_center`, `camera_ring_front`, `camera_ring_front_left`, `camera_ring_front_right`, `camera_ring_rear`, `camera_ring_rear_left`, `camera_ring_rear_right`.
+- **Scene thử nghiệm:** `c34c778f-ad8c-0aa9-7e1a-c86a73f887c7`.
 
-1. **Cấu trúc dữ liệu KITScenes & Bản đồ đa phương thức:** Phân tích đa cảm biến (Camera, LiDAR, Radar, GNSS/INS), đồng bộ timestamp, calibration và so sánh **Point Cloud Map (`.pcd`) vs. Vector Map (`.osm`)**.
-2. **Chuẩn bản đồ HD Map:** Phân tích cấu trúc **Lanelet2** (Node–Way–Relation, Topology, Regulatory Elements) và đối chiếu với **ASAM OpenDRIVE** (Reference Line, Road, Junction).
-3. **Nhánh Học thuật (Online Vectorized HD Map):** Khảo sát mạch tiến hóa **MapTR → MapTRv2 → MapTracker**.
-4. **Nhánh Công nghiệp (Production HDMap Pipelines):** Khảo sát quy trình xây dựng & cập nhật bản đồ của **Baidu Apollo**, **Aurora Atlas**, **TomTom** và **Mobileye REM**.
+### Kết quả trực quan hóa BMap & Topology
+![KITScenes Styled BMap](assets/bmap_styled_kitscenes.png)
+![Polygon vs Topology](assets/polygon_vs_topology.png)
+
+### Cách cài đặt và chạy local (`http://127.0.0.1:8095/`)
+
+```bash
+# 1. Cài đặt thư viện
+pip install -r requirements.txt
+
+# 2. Chạy KITScenes BMap Viewer (trỏ --root tới thư mục chứa các scene KITScenes gốc)
+python bmap_viewer/server.py --root path/to/kitscenes_raw --port 8095
+```
+
+Sau khi chạy, mở trình duyệt tại **`http://127.0.0.1:8095/`**.
+
+> **Lưu ý về dữ liệu gốc (`kitscenes_raw/`):** Do dữ liệu cảm biến thô (LiDAR, 7 camera, video chiếu bản đồ > 230 MB) vượt quá giới hạn dung lượng GitHub, repository chỉ lưu **source code viewer, script xử lý, bản đồ mẫu (`sample_data/map_sample.osm`) và kết quả minh họa**.
 
 ---
 
@@ -22,30 +39,30 @@ Repository này lưu trữ toàn bộ kết quả nghiên cứu, tài liệu chu
 ```text
 Team1-HDMap-KITScenes-NguyenTrongHung/
 ├── README.md
+├── requirements.txt                                        # Thư viện Python cho BMap Viewer & scripts
 ├── .gitignore
+├── bmap_viewer/                                            # Ứng dụng KITScenes BMap Viewer (2D/3D + LiDAR + Camera)
+│   ├── server.py                                           # HTTP API Server (cổng 8095)
+│   ├── data_loader.py                                      # Đọc & chuẩn hóa map.osm, LiDAR, Camera, Calibration
+│   ├── static/index.html                                   # Giao diện Web Viewer 2D/3D tương tác
+│   └── autoware_ui.html                                    # Giao diện thử nghiệm theo phong cách Autoware
+├── scripts/                                                # Các script xử lý, dựng BMap & kiểm tra dữ liệu
+│   ├── build_bmap.py                                       # Dựng bản đồ nền BMap từ dữ liệu KITScenes
+│   ├── render_styled_bmap.py                               # Render ảnh BMap có styling
+│   ├── autoware_demo.py                                    # Demo cấu trúc bản đồ kiểu Autoware
+│   ├── demo_full.py / demo_local.py / demo_kitti360_style.py
+│   ├── inspect_lanelet2_osm.py                             # Phân tích & vẽ bản đồ vector Lanelet2 (.osm)
+│   └── inspect_pcd_bev.py                                  # Phân tích & chiếu BEV bản đồ Point Cloud (.pcd)
+├── sample_data/
+│   └── map_sample.osm                                      # File bản đồ Lanelet2 mẫu để chạy thử script
 ├── docs/                                                   # 3 tài liệu PDF chuyên đề (Evidence Tuần 2)
 │   ├── 01-KITScenes-va-Bieu-dien-HDMap.pdf
 │   ├── 02-So-sanh-Lanelet2-va-OpenDRIVE.pdf
 │   └── 03-Survey-MapTR-MapTracker-va-Production-HDMap.pdf
-├── assets/                                                 # 7 sơ đồ minh họa kỹ thuật
-│   ├── 01_maptr_architecture.jpg
-│   ├── 02_maptrv2_architecture.jpg
-│   ├── 03_maptracker_architecture.jpg
-│   ├── 04_baidu_apollo_pipeline.jpg
-│   ├── 05_mobileye_rem_pipeline.jpg
-│   ├── 06_aurora_atlas_pipeline.jpg
-│   └── 07_tomtom_hybrid_pipeline.jpg
-└── scripts/                                                # Code Python chạy local khám phá dữ liệu
-    ├── inspect_lanelet2_osm.py                             # Phân tích & vẽ bản đồ vector Lanelet2 (.osm)
-    └── inspect_pcd_bev.py                                  # Phân tích & chiếu BEV bản đồ Point Cloud (.pcd)
-```
-
-### Chạy nhanh script local (`scripts/`)
-
-```bash
-pip install matplotlib numpy open3d
-python scripts/inspect_lanelet2_osm.py --osm path/to/map.osm --out lanelet2_preview.png
-python scripts/inspect_pcd_bev.py --pcd path/to/pointcloud_map.pcd --voxel 0.25 --out pcd_bev.png
+└── assets/                                                 # Ảnh kết quả BMap & 7 sơ đồ kiến trúc kỹ thuật
+    ├── bmap_styled_kitscenes.png
+    ├── polygon_vs_topology.png
+    └── 01..07_*.jpg
 ```
 
 ---
@@ -60,7 +77,7 @@ python scripts/inspect_pcd_bev.py --pcd path/to/pointcloud_map.pcd --voxel 0.25 
 
 ---
 
-## 4. Sơ đồ minh họa tiêu biểu (`assets/`)
+## 4. Sơ đồ minh họa khảo sát (`assets/`)
 
 ### Nhánh Học thuật (MapTR → MapTRv2 → MapTracker)
 ![MapTR Architecture](assets/01_maptr_architecture.jpg)

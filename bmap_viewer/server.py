@@ -90,8 +90,12 @@ def make_handler(app: BMapServer):
 
 
 def main():
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    local_raw = os.path.join(repo_root, "kitscenes_raw")
+    default_root = local_raw if os.path.isdir(local_raw) else r"C:\kitscenes_demo\kitscenes_raw"
+
     ap = argparse.ArgumentParser(description="KITScenes BMap 2D/3D Viewer Server")
-    ap.add_argument("--root", default=r"C:\kitscenes_demo\kitscenes_raw")
+    ap.add_argument("--root", default=default_root, help="Path to kitscenes_raw directory containing scene folders")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8095)
     args = ap.parse_args()
